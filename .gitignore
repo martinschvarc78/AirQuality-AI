@@ -1,0 +1,35 @@
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# PyCharm
+.idea/
+
+# Citlive informacie
+.env
+.env.*
+!.env.example
+
+# Povodne a spracovane data
+data/raw/*
+data/processed/*
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+*.zip
+
+# Natrenovane modely
+outputs/models/*
+!outputs/models/.gitkeep
+*.joblib
+
+# Generovane grafy a vysledky
+outputs/graphs/*
+!outputs/graphs/.gitkeep
+outputs/results/
+
+# Systemove subory
+.DS_Store
+Thumbs.db

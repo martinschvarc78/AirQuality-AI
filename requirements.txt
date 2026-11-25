@@ -1,0 +1,9 @@
+pandas
+numpy
+matplotlib
+scikit-learn
+discord.py
+requests
+pytest
+python-dotenv
+joblib
