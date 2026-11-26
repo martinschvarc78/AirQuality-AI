@@ -1,5 +1,6 @@
 
 import pandas as pd
+from sklearn.feature_selection import mutual_info_regression
 
 
 class DataAnalyzer:
@@ -56,4 +57,43 @@ class DataAnalyzer:
 
         # Vratime vyslednu tabulku.
         return correlation_matrix
+
+    def mutual_information(
+        self,
+        X: pd.DataFrame,
+        y: pd.Series
+    ) -> pd.Series:
+        """
+        Vypocita vzajomnu informaciu medzi vstupnymi
+        atributmi a buducou koncentraciou PM2.5.
+        """
+
+        # Vytvorime kopiu vstupov.
+        X_clean = X.copy()
+
+        # Chybajuce hodnoty nahradime medianmi
+        # vypocitanymi iba z tychto treningovych dat.
+        X_clean = X_clean.fillna(X_clean.median())
+
+        # Odhadneme vzajomnu informaciu.
+        mi_values = mutual_info_regression(
+            X_clean,
+            y,
+            random_state=42,
+            discrete_features=False
+        )
+
+        # Vytvorime prehlad vysledkov.
+        mi_scores = pd.Series(
+            mi_values,
+            index=X.columns,
+            name="mutual_information"
+        )
+
+        # Zoradime atributy od najvyssieho MI.
+        mi_scores = mi_scores.sort_values(
+            ascending=False
+        )
+
+        return mi_scores
 

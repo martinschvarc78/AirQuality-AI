@@ -99,35 +99,39 @@ def main() -> None:
         model_predictions = model.predict(X_model)
 
 
-        # Graf predikcii pre horizont 1 hodina.
-        if horizon == 1:
 
-            # Vyberieme prvych 168 hodin (7 dni).
-            count = min(168, len(y_common))
+        # Vytvorime graf predikcii pre kazdy horizont.
+        # Zobrazime prvych 7 dni testovacieho obdobia.
 
-            # Ziskame casy predpovedanych hodnot.
-            prediction_times = test.loc[
-                X_common.index, "target_datetime"
-            ].iloc[:count]
+        # Vyberieme maximalne 168 hodin.
+        count = min(168, len(y_common))
 
-            # Vytvorime graf.
-            fig = visualizer.plot_predictions(
-                prediction_times,
-                y_common.iloc[:count],
-                model_predictions[:count],
-                "PM2.5 - predikcia o 1 hodinu, januar 2025"
-            )
+        # Ziskame casy cielovych hodnot.
+        # Pouzivame target_datetime, pretoze predikujeme
+        # koncentraciu v buducnosti.
+        prediction_times = test.loc[
+            X_common.index, "target_datetime"
+        ].iloc[:count]
 
-            # Ulozime graf.
-            visualizer.save_graph(
-                fig,
-                "predikcia_1h_test_2025.png"
-            )
+        # Vykreslime skutocne a predikovane hodnoty.
+        fig = visualizer.plot_predictions(
+            prediction_times,
+            y_common.iloc[:count],
+            model_predictions[:count],
+            f"PM2.5 - predikcia o {horizon} hodin, januar 2025"
+        )
 
-            # Zobrazime graf.
-            plt.show()
-            plt.close(fig)
+        # Kazdy horizont ulozime do samostatneho suboru.
+        visualizer.save_graph(
+            fig,
+            f"predikcia_{horizon}h_test_2025.png"
+        )
 
+        # Zobrazime vytvoreny graf.
+        plt.show()
+
+        # Po zatvoreni grafu uvolnime pamat.
+        plt.close(fig)
 
         # Predikcie jednoducheho baseline.
         baseline_predictions = baseline.predict(

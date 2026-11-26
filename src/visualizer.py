@@ -276,3 +276,46 @@ class Visualizer:
         fig.tight_layout()
 
         return fig
+
+    def plot_mutual_information(
+        self,
+        mi_table: pd.DataFrame
+    ) -> Figure:
+        """
+        Vytvori graf Mutual Information
+        pre rozne predikcne horizonty.
+        """
+
+        # Vytvorime obrazok a suradnicove osi.
+        fig, ax = plt.subplots(figsize=(12, 6))
+
+        # Zoradime atributy podla MI pri 1h.
+        mi_table = mi_table.sort_values(
+            by="1h",
+            ascending=True
+        )
+
+        # Vykreslime hodnoty pre vsetky horizonty.
+        mi_table.plot(
+            kind="barh",
+            ax=ax,
+            width=0.8
+        )
+
+        # Nastavime popisy grafu.
+        ax.set_title(
+            "Mutual Information - predikcia PM2.5"
+        )
+        ax.set_xlabel("Mutual Information")
+        ax.set_ylabel("Vstupne atributy")
+
+        # Pridame mriezku.
+        ax.grid(
+            axis="x",
+            alpha=0.3
+        )
+
+        # Upravime rozlozenie.
+        fig.tight_layout()
+
+        return fig
