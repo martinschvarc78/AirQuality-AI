@@ -319,3 +319,39 @@ class Visualizer:
         fig.tight_layout()
 
         return fig
+
+
+    def plot_pollutant(self,history: pd.DataFrame,
+        pollutant: str) -> Figure:
+        """
+        Vytvori graf historickeho priebehu
+        jednej znecistujucej latky.
+        """
+
+        # Vytvorime obrazok.
+        fig, ax = plt.subplots(figsize=(12, 5))
+
+        # Vykreslime vybranu latku.
+        ax.plot(
+            history["datetime"],
+            history[pollutant],
+            label=pollutant.upper(),
+            linewidth=1.5
+        )
+
+        # Nastavime nazov a popisy.
+        ax.set_title(
+            f"Historicky priebeh {pollutant.upper()}"
+        )
+        ax.set_xlabel("Datum a cas (UTC)")
+        ax.set_ylabel("Koncentracia (µg/m³)")
+
+        # Pridame legendu a mriezku.
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+
+        # Upravime rozlozenie.
+        fig.tight_layout()
+
+        return fig
+
