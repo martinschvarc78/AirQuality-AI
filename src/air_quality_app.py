@@ -14,6 +14,8 @@ import pandas as pd
 from src.data_analyzer import DataAnalyzer
 from src.feature_engineering import FeatureEngineering
 from src.visualizer import Visualizer
+from datetime import datetime
+import re
 
 
 class AirQualityApp:
@@ -133,6 +135,7 @@ class AirQualityApp:
         return latest
 
 
+
     def get_history(
         self,
         pollutant: str,
@@ -141,68 +144,83 @@ class AirQualityApp:
     ) -> pd.DataFrame:
         """
         Vrati historicke merania vybranej latky
-        v zadanom casovom intervale.
+        v zadanom datume od-do.
         """
 
-        # Skontrolujeme, ci su data nacitane.
+        # Skontrolujeme nacitanie dat.
         if self.data is None:
             raise ValueError(
                 "Data nie su nacitane."
             )
 
-        # Zoznam povolenych latok.
+        # Povolené znecistujuce latky.
         allowed_pollutants = [
-            "pm25",
-            "pm10",
-            "no2",
-            "o3"
+            "pm25", "pm10", "no2", "o3"
         ]
 
-        # Overime nazov latky.
         if pollutant not in allowed_pollutants:
             raise ValueError(
-                f"Neznama latka: {pollutant}"
+                f"Neznama latka: {pollutant}. "
+                "Pouzi pm25, pm10, no2 alebo o3."
             )
 
-        # Prevedieme zadane datumy na UTC.
-        start = pd.to_datetime(start_date, utc=True)
-        end = pd.to_datetime(end_date, utc=True)
+        # Overime format YYYY-MM-DD.
+        for date_text in [start_date, end_date]:
+            if not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}",
+                date_text
+            ):
+                raise ValueError(
+                    "Nespravny format datumu. "
+                    "Pouzi YYYY-MM-DD."
+                )
 
-        # Ak je zadany iba datum, zahrnieme cely koncovy den.
-        if len(end_date) == 10:
-            end = end + pd.Timedelta(days=1)
-            include_end = False
-        else:
-            include_end = True
+        # Overime platnost datumov.
+        try:
+            start = pd.Timestamp(
+                datetime.strptime(
+                    start_date, "%Y-%m-%d"
+                ),
+                tz="UTC"
+            )
 
-        # Skontrolujeme poradie datumov.
+            end = pd.Timestamp(
+                datetime.strptime(
+                    end_date, "%Y-%m-%d"
+                ),
+                tz="UTC"
+            )
+
+        except ValueError:
+            raise ValueError(
+                "Neplatny datum. Skontroluj den a mesiac."
+            )
+
+        # Zaciatocny datum nesmie byt po koncovom.
         if start > end:
             raise ValueError(
-                "Zaciatok intervalu je po konci."
+                "Zaciatocny datum musi byt "
+                "pred koncovym datumom."
             )
 
-
-        # Pre samotny datum pouzijeme otvoreny koniec
-        # intervalu, aby sme zahrnuli cely posledny den.
-        if include_end:
-            end_mask = self.data["datetime"] <= end
-        else:
-            end_mask = self.data["datetime"] < end
+        # Zahrnieme cely posledny den.
+        end_exclusive = end + pd.Timedelta(days=1)
 
         # Vyberieme zaznamy z pozadovaneho obdobia.
         history = self.data.loc[
             (self.data["datetime"] >= start) &
-            end_mask,
+            (self.data["datetime"] < end_exclusive),
             ["datetime", pollutant]
         ].copy()
 
-
-        # Odstranime chybajuce hodnoty vybranej latky.
+        # Odstranime chybajuce merania.
         history = history.dropna(
             subset=[pollutant]
         )
 
         return history
+
+
 
 
     def create_history_graph(
@@ -212,30 +230,47 @@ class AirQualityApp:
         end_date: str
     ):
         """
-        Vytvori graf historickych merani
-        vybranej znecistujucej latky.
+        Vytvori graf historickych merani.
+
+        Maximalny rozsah grafu je 31 dni.
         """
 
         # Ziskame historicke merania.
+        # Metoda get_history uz kontroluje
+        # platnost datumov aj nazov latky.
         history = self.get_history(
             pollutant,
             start_date,
             end_date
         )
 
-        # Skontrolujeme, ci mame nejake merania.
-        if history.empty:
+        # Vypocitame pocet dni vratane koncoveho dna.
+        start = pd.Timestamp(start_date)
+        end = pd.Timestamp(end_date)
+
+        days = (end - start).days + 1
+
+        # Obmedzime maximalny rozsah grafu.
+        if days > 31:
             raise ValueError(
-                "Pre zadane obdobie neexistuju merania."
+                "Graf moze zobrazovat maximalne 31 dni. "
+                "Vyber kratsie obdobie."
             )
 
-        # Vytvorime graf pomocou Visualizer.
+        # Skontrolujeme dostupnost merani.
+        if history.empty:
+            raise ValueError(
+                "Pre zadane obdobie neexistuju platne merania."
+            )
+
+        # Vytvorime graf pomocou triedy Visualizer.
         fig = self.visualizer.plot_pollutant(
             history,
             pollutant
         )
 
         return fig
+
 
     def get_statistics(
         self,

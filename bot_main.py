@@ -29,8 +29,17 @@ intents.message_content = True
 # Prefix ! znamena, ze prikazy budu zacinat vykricnikom.
 bot = commands.Bot(
     command_prefix="!",
-    intents=intents
+    intents=intents,
 )
+
+# Nazvy znecistujucich latok pre Discord spravy.
+POLLUTANT_NAMES = {
+    "pm25": "PM2.5",
+    "pm10": "PM10",
+    "no2": "NO₂",
+    "o3": "O₃"
+}
+
 
 
 # Vytvorime hlavny objekt aplikacie.
@@ -114,7 +123,7 @@ async def stav(ctx):
 
         # Pridame latku do embed spravy.
         embed.add_field(
-            name=pollutant.upper(),
+            name=POLLUTANT_NAMES[pollutant],
             value=value,
             inline=False
         )
@@ -192,6 +201,168 @@ async def graf(
             plt.close(fig)
 
 
+@bot.command(name="statistiky")
+async def statistiky(
+    ctx,
+    pollutant: str,
+    start_date: str,
+    end_date: str
+):
+    """
+    Zobrazi statistiky vybranej znecistujucej latky.
+
+    Priklad:
+    !statistiky pm25 2025-01-01 2025-01-31
+    """
+
+    # Upravime nazov latky na male pismena.
+    pollutant = pollutant.lower()
+
+    try:
+        # Ziskame statistiky pomocou AirQualityApp.
+        stats = app.get_statistics(
+            pollutant,
+            start_date,
+            end_date
+        )
+
+        # Nazvy znecistujucich latok.
+        pollutant_names = {
+            "pm25": "PM2.5",
+            "pm10": "PM10",
+            "no2": "NO₂",
+            "o3": "O₃"
+        }
+
+        # Vytvorime prehladnu Discord spravu.
+        embed = discord.Embed(
+            title=(
+                f"AirQuality AI - Statistiky "
+                f"{POLLUTANT_NAMES[pollutant]}"
+            ),
+            description=(
+                "Stanica: Praha 4 - Libus\n"
+                f"Obdobie: {start_date} - {end_date}\n"
+                "Zdroj: historicke data CHMU"
+            ),
+            color=discord.Color.green()
+        )
+
+        # Pridame pocet platnych merani.
+        embed.add_field(
+            name="Pocet merani",
+            value=str(stats["count"]),
+            inline=False
+        )
+
+        # Pridame statisticke ukazovatele.
+        measurements = {
+            "Priemer": stats["mean"],
+            "Median": stats["median"],
+            "Minimum": stats["min"],
+            "Maximum": stats["max"],
+            "Smerodajna odchylka": stats["std"]
+        }
+
+        # Vsetky statistiky zobrazime pod sebou.
+        # Nazvy sa nebudu zalamovat do uzkych stlpcov.
+        for name, value in measurements.items():
+            embed.add_field(
+                name=name,
+                value=f"{value:.2f} µg/m³",
+                inline=False
+            )
+
+
+        # Odosleme statistiky do Discordu.
+        await ctx.send(embed=embed)
+
+    except ValueError as error:
+        # Spracujeme nespravnu latku alebo datum.
+        await ctx.send(f"Chyba: {error}")
+
+
+@bot.command(name="predikcia")
+async def predikcia(ctx, horizon: int):
+    """
+    Zobrazi predikciu koncentracie PM2.5.
+
+    Podporovane horizonty: 1, 6 a 24 hodin.
+
+    Priklad:
+    !predikcia 6
+    """
+
+    try:
+        # Ziskame predikciu z hlavnej aplikacie.
+        result = app.predict_pm25(horizon)
+
+        # Ziskame jednotlive hodnoty.
+        prediction = result["prediction"]
+        source_time = result["source_datetime"]
+        target_time = result["target_datetime"]
+
+        # Nazov pouziteho modelu.
+        model_names = {
+            1: "Linear Regression",
+            6: "Random Forest",
+            24: "Random Forest"
+        }
+
+        # Vytvorime prehladnu Discord spravu.
+        embed = discord.Embed(
+            title=f"AirQuality AI - Predikcia PM2.5 ({horizon}h)",
+            description=(
+                "Stanica: Praha 4 - Libus\n"
+                "Predikcia na zaklade historickych merani"
+            ),
+            color=discord.Color.blue()
+        )
+
+        # Pridame predikovanu koncentraciu.
+        embed.add_field(
+            name="Predikovana koncentracia",
+            value=f"**{prediction:.2f} µg/m³**",
+            inline=False
+        )
+
+        # Cas posledneho vstupneho merania.
+        embed.add_field(
+            name="Cas vstupnych merani",
+            value=f"{source_time:%d.%m.%Y %H:%M} UTC",
+            inline=False
+        )
+
+        # Cas, pre ktory plati predikcia.
+        embed.add_field(
+            name="Cas predikcie",
+            value=f"{target_time:%d.%m.%Y %H:%M} UTC",
+            inline=False
+        )
+
+        # Informacie o pouzitom modeli.
+        embed.add_field(
+            name="Pouzity model",
+            value=model_names[horizon],
+            inline=False
+        )
+
+        # Upozornenie na historicke data.
+        embed.set_footer(
+            text=(
+                "Demonstracna predikcia z historickych dat "
+                "CHMU za roky 2021-2025."
+            )
+        )
+
+        # Odosleme vysledok na Discord.
+        await ctx.send(embed=embed)
+
+    except ValueError as error:
+        # Napriklad nepodporovany horizont.
+        await ctx.send(f"Chyba: {error}")
+
+
 
 def main():
     """
@@ -206,6 +377,62 @@ def main():
 
     # Pripojime bota k Discordu.
     bot.run(TOKEN)
+
+
+@bot.event
+async def on_command_error(ctx, error):
+    """
+    Spracuje chyby pri zadavani Discord prikazov.
+    """
+
+    # Ak pouzivatel nezada povinny parameter.
+    if isinstance(error, commands.MissingRequiredArgument):
+
+        # Navody pre jednotlive prikazy.
+        examples = {
+            "graf": "!graf pm25 2025-01-01 2025-01-07",
+            "statistiky": "!statistiky pm25 2025-01-01 2025-01-31",
+            "predikcia": "!predikcia 6"
+        }
+
+        # Ziskame nazov zadaneho prikazu.
+        command_name = ctx.command.name
+
+        # Najdeme spravny priklad pouzitia.
+        example = examples.get(command_name)
+
+        await ctx.send(
+            "Chyba: Chybaju povinne parametre.\n"
+            f"Spravne pouzitie: `{example}`"
+        )
+
+    # Ak ma parameter nespravny datovy typ.
+    elif isinstance(error, commands.BadArgument):
+
+        await ctx.send(
+            "Chyba: Nespravny typ parametra.\n"
+            "Priklad: `!predikcia 6`\n"
+            "Podporovane horizonty: 1, 6, 24."
+        )
+
+    # Ak pouzivatel zada neexistujuci prikaz.
+    elif isinstance(error, commands.CommandNotFound):
+
+        await ctx.send(
+            "Neznamy prikaz. Pouzi `!pomoc` "
+            "pre zoznam dostupnych prikazov."
+        )
+
+    # Ostatne neocakavane chyby.
+    else:
+
+        # Chybu vypiseme do terminalu.
+        print(f"Chyba Discord prikazu: {error!r}")
+
+        # Pouzivatela informujeme bez technickych detailov.
+        await ctx.send(
+            "Pri vykonavani prikazu nastala chyba."
+        )
 
 
 if __name__ == "__main__":
