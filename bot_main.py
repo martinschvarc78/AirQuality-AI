@@ -11,6 +11,8 @@ import discord
 from discord.ext import commands
 from dotenv import load_dotenv
 from src.air_quality_app import AirQualityApp
+from io import BytesIO
+import matplotlib.pyplot as plt
 
 
 # Nacitame premenne zo suboru .env.
@@ -119,6 +121,75 @@ async def stav(ctx):
 
     # Odosleme spravu na Discord.
     await ctx.send(embed=embed)
+
+
+@bot.command(name="graf")
+async def graf(
+    ctx,
+    pollutant: str,
+    start_date: str,
+    end_date: str
+):
+    """
+    Vytvori a odosle historicky graf vybranej latky.
+
+    Priklad:
+    !graf pm25 2025-01-01 2025-01-07
+    """
+
+    # Upravime nazov latky na male pismena.
+    pollutant = pollutant.lower()
+
+    # Pripravime prazdnu premennu pre obrazok.
+    fig = None
+
+    try:
+        # Vytvorime graf pomocou hlavnej aplikacie.
+        fig = app.create_history_graph(
+            pollutant,
+            start_date,
+            end_date
+        )
+
+        # Vytvorime subor v operacnej pamati.
+        # Graf nemusime ukladat na disk.
+        with BytesIO() as image_buffer:
+
+            # Zapiseme obrazok vo formate PNG.
+            fig.savefig(
+                image_buffer,
+                format="png",
+                dpi=150
+            )
+
+            # Presunieme poziciu na zaciatok suboru.
+            image_buffer.seek(0)
+
+            # Vytvorime Discord prilohu.
+            file = discord.File(
+                image_buffer,
+                filename=f"graf_{pollutant}.png"
+            )
+
+            # Odosleme graf do Discord kanala.
+            await ctx.send(
+                content=(
+                    f"**Historicky graf {pollutant.upper()}**\n"
+                    f"Obdobie: {start_date} - {end_date}\n"
+                    "Stanica: Praha 4 - Libus\n"
+                    "Zdroj: historicke data CHMU"
+                ),
+                file=file
+            )
+
+    except ValueError as error:
+        # Spracujeme neplatnu latku alebo datum.
+        await ctx.send(f"Chyba: {error}")
+
+    finally:
+        # Po pouziti zavrieme matplotlib obrazok.
+        if fig is not None:
+            plt.close(fig)
 
 
 
