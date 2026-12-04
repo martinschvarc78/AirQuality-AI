@@ -96,8 +96,47 @@ class AirQualityApp:
                     f"Model neexistuje: {model_path}"
                 )
 
+
             # Nacitame natrenovany model.
-            self.models[horizon] = joblib.load(model_path)
+            model = joblib.load(model_path)
+
+            # Ocakavane typy modelov.
+            model_types = {
+                "Linear Regression": "LinearRegressionModel",
+                "Decision Tree": "DecisionTreeModel",
+                "Random Forest": "RandomForestModel"
+            }
+
+            # Pocet vstupnych atributov pre jednotlive varianty.
+            feature_counts = {
+                "A": 7,
+                "B": 8,
+                "C": 10
+            }
+
+            # Overime platnost konfiguracie.
+            if model_name not in model_types or variant not in feature_counts:
+                raise ValueError(
+                    f"Neplatna konfiguracia modelu pre {horizon}h."
+                )
+
+            # Overime, ci bol ulozeny spravny typ modelu.
+            if type(model).__name__ != model_types[model_name]:
+                raise ValueError(
+                    f"Nespravny typ modelu pre {horizon}h."
+                )
+
+            # Overime pocet vstupnych atributov.
+            actual_count = len(model.model.feature_names_in_)
+
+            if actual_count != feature_counts[variant]:
+                raise ValueError(
+                    f"Model pre {horizon}h nema spravny pocet vstupov."
+                )
+
+            # Ulozime skontrolovany model.
+            self.models[horizon] = model
+
 
             # Ulozime informacie o modeli.
             self.model_info[horizon] = {
