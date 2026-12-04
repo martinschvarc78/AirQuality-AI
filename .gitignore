@@ -25,10 +25,18 @@ outputs/models/*
 !outputs/models/.gitkeep
 *.joblib
 
+
 # Generovane grafy a vysledky
 outputs/graphs/*
 !outputs/graphs/.gitkeep
-outputs/results/
+
+# Ignorujeme ostatne vygenerovane vysledky
+outputs/results/*
+
+# Tieto dva CSV subory chceme ukladat na GitHub
+!outputs/results/best_models.csv
+!outputs/results/test_results_2025.csv
+
 
 # Systemove subory
 .DS_Store
