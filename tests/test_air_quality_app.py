@@ -201,6 +201,14 @@ def test_prediction():
         24: TestPredictionModel()
     }
 
+    # Konfiguracie nasich testovacich modelov.
+    # Testovaci model ocakava 10 atributov (variant C).
+    app.model_info = {
+        1: {"name": "Test model", "variant": "C"},
+        6: {"name": "Test model", "variant": "C"},
+        24: {"name": "Test model", "variant": "C"}
+    }
+
     # Overime vsetky tri predikcne horizonty.
     for horizon in [1, 6, 24]:
 

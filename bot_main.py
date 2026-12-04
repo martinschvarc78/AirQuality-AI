@@ -302,12 +302,8 @@ async def predikcia(ctx, horizon: int):
         source_time = result["source_datetime"]
         target_time = result["target_datetime"]
 
-        # Nazov pouziteho modelu.
-        model_names = {
-            1: "Linear Regression",
-            6: "Random Forest",
-            24: "Random Forest"
-        }
+        # Ziskame nazov modelu z jeho konfiguracie.
+        model_name = app.model_info[horizon]["name"]
 
         # Vytvorime prehladnu Discord spravu.
         embed = discord.Embed(
@@ -343,7 +339,7 @@ async def predikcia(ctx, horizon: int):
         # Informacie o pouzitom modeli.
         embed.add_field(
             name="Pouzity model",
-            value=model_names[horizon],
+            value=model_name,
             inline=False
         )
 

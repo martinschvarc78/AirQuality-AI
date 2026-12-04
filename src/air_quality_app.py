@@ -39,6 +39,9 @@ class AirQualityApp:
         # Slovnik natrenovanych modelov.
         self.models = {}
 
+        # Informacie o modeloch - nazov a variant vstupov.
+        self.model_info = {}
+
     def load_data(self) -> None:
         """
         Nacita spracovane merania zo suboru CSV.
@@ -67,28 +70,45 @@ class AirQualityApp:
 
     def load_models(self) -> None:
         """
-        Nacita natrenovane modely pre 1, 6 a 24 hodin.
+        Nacita natrenovane modely a ich konfiguracie.
         """
 
-        for horizon in [1, 6, 24]:
+        # Nacitame konfiguracie vybrane validaciou.
+        best_models = pd.read_csv(
+            "outputs/results/best_models.csv"
+        )
 
-            # Cesta k natrenovanemu modelu.
+        # Prejdeme jednotlive konfiguracie.
+        for _, configuration in best_models.iterrows():
+
+            horizon = int(configuration["horizon"])
+            variant = configuration["variant"]
+            model_name = configuration["model"]
+
+            # Zostavime cestu k modelu.
             model_path = Path(
                 f"outputs/models/model_{horizon}h.joblib"
             )
 
-            # Skontrolujeme existenciu modelu.
+            # Overime, ci model existuje.
             if not model_path.is_file():
                 raise FileNotFoundError(
                     f"Model neexistuje: {model_path}"
                 )
 
-            # Nacitame model do slovnika.
-            self.models[horizon] = joblib.load(
-                model_path
-            )
+            # Nacitame natrenovany model.
+            self.models[horizon] = joblib.load(model_path)
 
-            print(f"Model {horizon}h bol nacitany.")
+            # Ulozime informacie o modeli.
+            self.model_info[horizon] = {
+                "name": model_name,
+                "variant": variant
+            }
+
+            print(
+                f"Nacitany: {model_name}, "
+                f"horizont {horizon}h, variant {variant}"
+            )
 
     def get_latest_measurements(self) -> dict:
         """
@@ -361,10 +381,13 @@ class AirQualityApp:
                 "Nepodarilo sa pripravit vstupy predikcie."
             )
 
-        # Pouzijeme variant C s desiatimi atributmi.
+        # Ziskame variant vstupov pouzity pri trenovani modelu.
+        variant = self.model_info[horizon]["variant"]
+
+        # Vyberieme spravne vstupne atributy podla variantu.
         X = self.feature_engineering.select_features(
             latest_features,
-            "C"
+            variant
         )
 
         # Ziskame natrenovany model.
