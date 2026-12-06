@@ -226,14 +226,6 @@ async def statistiky(
             end_date
         )
 
-        # Nazvy znecistujucich latok.
-        pollutant_names = {
-            "pm25": "PM2.5",
-            "pm10": "PM10",
-            "no2": "NO₂",
-            "o3": "O₃"
-        }
-
         # Vytvorime prehladnu Discord spravu.
         embed = discord.Embed(
             title=(
