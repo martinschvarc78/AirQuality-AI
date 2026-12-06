@@ -33,7 +33,7 @@ class FeatureEngineering:
 
         # Vytvorime casove atributy.
         features["hour"] = features["datetime"].dt.hour
-        features["day_of_week"] = features["datetime"].dt.dayofweek
+        features["day_of_week"] = features["datetime"].dt.day_of_week
         features["month"] = features["datetime"].dt.month
 
         # Vytvorime buducu cielovu hodnotu PM2.5.
