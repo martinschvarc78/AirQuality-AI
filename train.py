@@ -21,6 +21,10 @@ from src.models.random_forest import RandomForestModel
 def load_processed_data() -> pd.DataFrame:
     """
     Nacita spracovany dataset z CSV suboru.
+
+    Vracia DataFrame zo suboru vytvoreneho spracovanim dat. FileNotFoundError oznaci
+    chybajuci vstup. parse_dates poziada read_csv o interpretaciu datetime a pd.to_datetime
+    nasledne zjednoti hodnoty v UTC.
     """
 
     # Cesta k vycistenemu datasetu.
@@ -55,6 +59,11 @@ def train_final_models(
     """
     Natrenuje najlepsie modely pre jednotlive horizonty
     a ulozi ich na disk.
+
+    data je spracovana hodinova tabulka a feature_engineering je komponent na pripravu
+    atributov a casoveho rozdelenia. Pre kazdy riadok best_models.csv vznikne cerstva
+    instancia zvoleneho algoritmu. V roku 2024 uz mozeme trenovat, kedze konfiguracia bola
+    vybrata. Rok 2025 ostava pre zaverecne hodnotenie.
     """
 
     # Nacitame najlepsie konfiguracie z validacie.
@@ -117,7 +126,9 @@ def train_final_models(
         # Nazov vystupneho suboru.
         filename = f"model_{horizon}h.joblib"
 
-        # Ulozime natrenovany model.
+        # joblib.dump serializuje obalovu triedu aj naucene kroky Pipeline. Subor patri ku
+        # konfiguracii z CSV pre rovnaky horizont.
+        # AirQualityApp a evaluate_models.py ho potom pouziju bez opakovaneho fitovania.
         joblib.dump(
             model,
             output_folder / filename
@@ -131,6 +142,10 @@ def train_final_models(
 def main() -> None:
     """
     Hlavna funkcia treningoveho skriptu.
+
+    Nacita dataset a pre 1 h vypise diagnosticke rozmery treningovych aj testovacich dvojic.
+    Samotne trenovanie vykona train_final_models pre horizonty z konfiguracie. Testovacie
+    dvojice z diagnostiky sa modelom neodovzdavaju.
     """
 
     print("=== AirQuality AI - Trenovanie modelov ===")

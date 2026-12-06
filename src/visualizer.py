@@ -8,6 +8,10 @@ from pathlib import Path
 class Visualizer:
     """
     Trieda na vizualizaciu merani kvality ovzdusia.
+
+    Prebera hotove casove rady, korelacie, skore atributov alebo predikcie a vracia
+    Matplotlib Figure. Objekt nedrzi stav. AirQualityApp ho pouziva kompoziciou a skripty
+    rozhoduju, ci graf ulozit alebo zobrazit.
     """
 
     def __init__(self):
@@ -25,6 +29,10 @@ class Visualizer:
         """
         Vytvori graf historickych merani PM2.5 a PM10
         pre zadane obdobie.
+
+        data nesie datetime, pm25 a pm10. start_date je zahrnuta hranica UTC a end_date
+        vylucna. Vracia Figure s dvoma radmi na spolocnej osi pre vizualne porovnanie
+        priebehu.
         """
 
         # Prevedieme zadane datumy do UTC.
@@ -78,6 +86,9 @@ class Visualizer:
     ) -> None:
         """
         Ulozi vytvoreny graf do suboru PNG.
+
+        fig je hotova Figure a filename urcuje subor v outputs/graphs. Figuru moze volajuci
+        po ulozeni dalej zobrazit. bbox_inches="tight" prisposobi okraje vykreslenym prvkom.
         """
 
         # Vytvorime cestu k vystupnemu priecinku.
@@ -112,6 +123,10 @@ class Visualizer:
         """
         Vytvori styri grafy koncentracii jednotlivych
         znecistujucich latok za vybrane obdobie.
+
+        data obsahuje datum a styri latky. start_date a end_date urcuju polootvoreny interval
+        UTC. Vracia jednu Figure so styrmi osami, ktore zdielaju casovu stupnicu vdaka
+        sharex=True.
         """
 
         # Prevedieme datumy na casove znacky UTC.
@@ -140,7 +155,8 @@ class Visualizer:
             sharex=True
         )
 
-        # Prejdeme jednotlive veliciny a osi.
+        # zip spaja os a dvojicu (nazov stlpca, zobrazovany nazov) zo slovnika podla poradia.
+        # Kazda latka tak dostane samostatny panel.
         for ax, (column, name) in zip(
             axes, pollutants.items()
         ):
@@ -180,6 +196,10 @@ class Visualizer:
     ) -> Figure:
         """
         Vytvori farebnu korelacnu maticu.
+
+        correlation_matrix je stvorcova DataFrame s rovnakym poradim latok v oboch rozmeroch.
+        Figure zobrazuje pevnu stupnicu od -1 do 1. Vnoreny cyklus prejde kazdu bunku a iloc
+        vybera podla ciselnej pozicie i, j.
         """
 
         # Vytvorime obrazok a suradnicove osi.
@@ -241,6 +261,10 @@ class Visualizer:
     ) -> Figure:
         """
         Porovna skutocne a predikovane koncentracie PM2.5.
+
+        times su casy cielov a y_true a y_pred koncentracie v zodpovedajucom poradi. title je
+        text nad grafom. Vracia Figure so skutocnym priebehom a ciarkovanou predikciou na
+        rovnakej osi.
         """
 
         # Vytvorime obrazok a suradnicove osi.
@@ -284,6 +308,10 @@ class Visualizer:
         """
         Vytvori graf Mutual Information
         pre rozne predikcne horizonty.
+
+        mi_table ma atributy v indexe a horizonty v stlpcoch. Zoradenie podla 1h urci poradie
+        vsetkych radov. Figure da hodnoty z roznych horizontov do porovnatelnych vodorovnych
+        stlpcov.
         """
 
         # Vytvorime obrazok a suradnicove osi.
@@ -326,6 +354,9 @@ class Visualizer:
         """
         Vytvori graf historickeho priebehu
         jednej znecistujucej latky.
+
+        history je tabulka s datetime a stlpcom vybranym cez pollutant. Vrati Figure pre tuto
+        jednu latku. Pri volani z aplikacie je rozsah a dostupnost hodnot overena vopred.
         """
 
         # Vytvorime obrazok.

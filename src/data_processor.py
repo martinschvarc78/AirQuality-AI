@@ -5,6 +5,10 @@ import pandas as pd
 class DataProcessor:
     """
     Trieda na spracovanie a cistenie merani CHMU.
+
+    Prijima surove tabulky z DataLoader a vytvara ich spolocnu hodinovu podobu pre
+    statistiky, grafy a FeatureEngineering. Neuchovava nacitane data v objekte. Pravidla
+    cistenia sa daju pouzit aj na synteticke tabulky v testoch.
     """
 
     def __init__(self):
@@ -19,25 +23,36 @@ class DataProcessor:
 
         Neplatne merania nahradi hodnotou NaN.
         Cas prevedie do formatu datetime v UTC.
+
+        data musi obsahovat START_TIME, VALUE a ID_VALUE_TYPE. Vracia novu tabulku s ciselne
+        spracovanou koncentraciou a casom prevedenym na UTC. Poradie zaznamov sa upravi podla
+        casu.
         """
 
         # Vytvorime kopiu povodnych dat.
         cleaned = data.copy()
 
-        # Prevedieme casovy stlpec na datetime v UTC.
+        # utc=True interpretuje cas bez pasma ako UTC a cas s posunom prevedie na UTC. Casova
+        # os tak pouziva jeden referencny ramec.
+        # errors="coerce" premeni neparsovatelny cas na NaT, ktory mozno odstranit spolocnym
+        # filtrom.
         cleaned["START_TIME"] = pd.to_datetime(
             cleaned["START_TIME"],
             utc=True,
             errors="coerce"
         )
 
-        # Prevedieme koncentracie na ciselny typ.
+        # to_numeric prevedie ciselne retazce na cisla. errors="coerce" oznaci neciselne
+        # hodnoty ako NaN, teda chybajucu koncentraciu.
         cleaned["VALUE"] = pd.to_numeric(
             cleaned["VALUE"],
             errors="coerce"
         )
 
-        # Merania ineho typu ako 9 oznacime ako neplatne.
+        # Projekt povazuje za platne merania s ID_VALUE_TYPE rovnym 9. loc pouzije logicku
+        # masku na riadky a zmeni len stlpec VALUE.
+        # NaN umozni zachovat existujuci cas aj pri neplatnom merani. Nula by sa spravala ako
+        # skutocne meranie.
         cleaned.loc[
             cleaned["ID_VALUE_TYPE"] != 9, "VALUE"
         ] = float("nan")
@@ -48,7 +63,8 @@ class DataProcessor:
         # Zoradime merania podla casu.
         cleaned = cleaned.sort_values("START_TIME")
 
-        # Obnovime cislovanie riadkov.
+        # reset_index(drop=True) po zoradeni vytvori novy ciselny index bez ulozenia
+        # povodnych oznaceni riadkov do stlpca.
         cleaned = cleaned.reset_index(drop=True)
 
         # Vratime vycistenu tabulku.
@@ -60,6 +76,10 @@ class DataProcessor:
         Zisti pocet duplicitnych casovych znaciek.
 
         Vracia pocet duplicitnych riadkov.
+
+        data je tabulka so START_TIME. duplicated standardne oznaci druhy a kazdy dalsi
+        vyskyt casu. Sucet masky pocita nadbytocne riadky, napriklad tri rovnake casy daju
+        vysledok dva.
         """
 
         # Skontrolujeme duplicity v stlpci START_TIME.
@@ -79,6 +99,10 @@ class DataProcessor:
         """
         Spoji merania vsetkych styroch velicin
         do jednej hodinovej tabulky.
+
+        datasets je slovnik z DataLoader, kde kluc obsahuje rok a latku. Vystup ma jeden
+        riadok na hodinu a pre kazdu z latok pm25, pm10, no2 a o3 jeden stlpec. Cas sa
+        pouzije ako kluc pri spajani tabuliek a nakoniec sa vrati do stlpca datetime.
         """
 
         # Zoznam tabuliek, ktore budeme spajat.
@@ -90,7 +114,8 @@ class DataProcessor:
             # Vycistime povodne merania.
             cleaned = self.clean(data)
 
-            # Skontrolujeme duplicitne casy.
+            # Duplicity sa overuju po prevode na UTC a v ramci jednej vstupnej tabulky.
+            # ValueError zastavi spajanie a uvedie rok, latku aj pocet.
             duplicates = self.check_duplicates(cleaned)
 
             if duplicates > 0:
@@ -112,10 +137,14 @@ class DataProcessor:
             # Ulozime tabulku na neskorsie spojenie.
             tables.append(cleaned)
 
-        # Spojime vsetky tabulky podla casu.
+        # concat s axis=1 sklada tabulky vedla seba a zarovna ich podla casoveho indexu.
+        # Zahrnie casy zo vsetkych vstupov.
         merged = pd.concat(tables, axis=1)
 
-        # Odstranime opakujuce sa stlpce.
+        # Kazdy rok vytvoril samostatny stlpec pre tu istu latku. T vymeni riadky a stlpce,
+        # aby groupby(level=0) zoskupilo rovnake nazvy latok.
+        # first() vyberie pre kazdy cas prvu dostupnu hodnotu v skupine stlpcov. Druhe T
+        # obnovi povodnu orientaciu.
         merged = merged.T.groupby(level=0).first().T
 
         # Zoradime zaznamy podla casu.
@@ -129,7 +158,10 @@ class DataProcessor:
             tz="UTC"
         )
 
-        # Doplnime pripadne chybajuce hodiny.
+        # reindex zachova merania zodpovedajuce hodinovym znackam a doplni prazdne hodiny s
+        # NaN.
+        # Hranice osi su prve a posledne dostupne casy. Suvislost je dolezita pre shift,
+        # ktory pocita riadky.
         merged = merged.reindex(hourly_index)
 
         # Pomenujeme index a prevedieme ho na stlpec.
@@ -150,6 +182,11 @@ class DataProcessor:
     ) -> None:
         """
         Ulozi spracovane merania do CSV suboru.
+
+        data je vysledna hodinova tabulka. filename urcuje nazov CSV v data/processed. mkdir
+        s parents=True vytvori aj chybajucich rodicov a exist_ok=True toleruje existujuci
+        priecinok. to_csv s index=False zapisuje datetime ako bezny stlpec bez pomocneho
+        ciselneho indexu.
         """
 
         # Import kniznice na pracu s cestami.

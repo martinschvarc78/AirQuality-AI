@@ -21,11 +21,20 @@ import re
 class AirQualityApp:
     """
     Hlavna trieda aplikacie AirQuality AI.
+
+    Poskytuje spolocne rozhranie pre Discord a lokalny testovaci skript. Kompoziciou drzi
+    komponenty na analyzu, vyrobu atributov a grafy. Uchovava nacitanu hodinovu tabulku,
+    modely a ich konfiguracie pod klucom horizontu. Vdaka oddeleniu od Discordu mozno
+    operacie testovat priamo bez siete.
     """
 
     def __init__(self) -> None:
         """
         Inicializuje komponenty aplikacie.
+
+        self je konkretna instancia. Kazda ma vlastne slovniky modelov a zacina s data=None,
+        co metody pouzivaju ako signal, ze CSV este nebolo nacitane. Objekt DataAnalyzer sa
+        vytvori, ale get_statistics pocita statistiky priamo.
         """
 
         # Kompozicia - objekty dalsich tried.
@@ -45,6 +54,11 @@ class AirQualityApp:
     def load_data(self) -> None:
         """
         Nacita spracovane merania zo suboru CSV.
+
+        Cesta je relativna k pracovnemu priecinku a smeruje na vystup
+        DataProcessor.save_data. Pri chybajucom CSV vznikne FileNotFoundError. Uspesne
+        volanie ulozi DataFrame do self.data a jeho casy normalizuje do UTC, aby ich bolo
+        mozne porovnat s hranicami dotazov.
         """
 
         file_path = Path(
@@ -71,6 +85,15 @@ class AirQualityApp:
     def load_models(self) -> None:
         """
         Nacita natrenovane modely a ich konfiguracie.
+
+        best_models.csv vytvoril main.py vyberom podla validacnej MAE. Riadok urcuje horizont
+        v hodinach, variant stlpcov a nazov regresora. train.py z tejto konfiguracie vytvoril
+        subory model_{horizon}h.joblib.
+
+        Metoda naplna self.models a self.model_info po jednom horizonte. Chybajuci subor
+        vyvola FileNotFoundError. Neznama konfiguracia, nesediaci typ alebo pocet vstupov
+        vyvola ValueError. Ak chyba nastane uprostred cyklu, predtym nacitane polozky ostanu
+        v slovnikoch.
         """
 
         # Nacitame konfiguracie vybrane validaciou.
@@ -78,7 +101,8 @@ class AirQualityApp:
             "outputs/results/best_models.csv"
         )
 
-        # Prejdeme jednotlive konfiguracie.
+        # iterrows() poskytne index a riadok CSV ako Series. Index je tu nepouzity (_),
+        # skutocny kluc slovnikov je horizon prevedeny na int.
         for _, configuration in best_models.iterrows():
 
             horizon = int(configuration["horizon"])
@@ -97,7 +121,9 @@ class AirQualityApp:
                 )
 
 
-            # Nacitame natrenovany model.
+            # joblib.load obnovi ulozenu instanciu vratane Pipeline, medianov a nauceneho
+            # regresora. Tento format pri nacitani moze vykonat kod, preto ma subor pochadzat
+            # z doveryhodneho treningu.
             model = joblib.load(model_path)
 
             # Ocakavane typy modelov.
@@ -120,13 +146,18 @@ class AirQualityApp:
                     f"Neplatna konfiguracia modelu pre {horizon}h."
                 )
 
-            # Overime, ci bol ulozeny spravny typ modelu.
+            # Konfiguracia obsahuje zobrazovany nazov, model_types ho mapuje na nazov Python
+            # triedy.
+            # Porovnanie type(model).__name__ kontroluje zhodu nazvu konkretnej triedy s tym,
+            # co bolo vybrane validaciou.
             if type(model).__name__ != model_types[model_name]:
                 raise ValueError(
                     f"Nespravny typ modelu pre {horizon}h."
                 )
 
-            # Overime pocet vstupnych atributov.
+            # Pipeline si z fit() pamata nazvy povodnych vstupnych stlpcov v
+            # feature_names_in_. Tu sa cita iba ich pocet.
+            # Presne nazvy a poradie pre dalsie volanie predict pripravi select_features.
             actual_count = len(model.model.feature_names_in_)
 
             if actual_count != feature_counts[variant]:
@@ -153,6 +184,10 @@ class AirQualityApp:
         """
         Vrati posledne dostupne merania
         pre PM2.5, PM10, NO2 a O3.
+
+        Vracia slovnik pre styri latky, s casom a hodnotou alebo None pri chybajucich
+        meraniach. Kazda latka sa filtruje samostatne, takze najnovsie platne casy sa mozu
+        lisit.
         """
 
         # Skontrolujeme, ci su data nacitane.
@@ -180,7 +215,8 @@ class AirQualityApp:
                 latest[pollutant] = None
                 continue
 
-            # Najdeme riadok s najnovsim datumom a casom.
+            # idxmax() vrati oznacenie riadka s najvyssim casom. loc pouzije toto oznacenie
+            # aj ked po dropna ostali medzery v indexe.
             latest_row = valid_data.loc[
                 valid_data["datetime"].idxmax()
             ]
@@ -204,6 +240,10 @@ class AirQualityApp:
         """
         Vrati historicke merania vybranej latky
         v zadanom datume od-do.
+
+        pollutant vybera stlpec a start_date s end_date zadavaju zahrnuty rozsah dni vo
+        formate YYYY-MM-DD. Vracia kopiu stlpca datetime a zvolenej koncentracie s dostupnymi
+        meraniami. Nepripravene data, neznama latka a neplatny rozsah vyvolaju ValueError.
         """
 
         # Skontrolujeme nacitanie dat.
@@ -212,7 +252,7 @@ class AirQualityApp:
                 "Data nie su nacitane."
             )
 
-        # Povolené znecistujuce latky.
+        # Povolene kody musia zodpovedat stlpcom spracovaneho datasetu.
         allowed_pollutants = [
             "pm25", "pm10", "no2", "o3"
         ]
@@ -234,7 +274,8 @@ class AirQualityApp:
                     "Pouzi YYYY-MM-DD."
                 )
 
-        # Overime platnost datumov.
+        # Regularny vyraz overil tvar textu. strptime teraz odhali aj neexistujuci den alebo
+        # mesiac a except poskytne vlastnu chybovu spravu.
         try:
             start = pd.Timestamp(
                 datetime.strptime(
@@ -262,7 +303,8 @@ class AirQualityApp:
                 "pred koncovym datumom."
             )
 
-        # Zahrnieme cely posledny den.
+        # Pridanim jedneho dna vznikne vylucna horna hranica. Maska >= start a <
+        # end_exclusive tak zahrnie aj poslednu hodinu koncoveho dna.
         end_exclusive = end + pd.Timedelta(days=1)
 
         # Vyberieme zaznamy z pozadovaneho obdobia.
@@ -292,6 +334,10 @@ class AirQualityApp:
         Vytvori graf historickych merani.
 
         Maximalny rozsah grafu je 31 dni.
+
+        pollutant a datumy maju rovnaky vyznam ako v get_history. Pri prazdnom vysledku alebo
+        intervale nad 31 kalendarnych dni vznikne ValueError. Vracia Matplotlib Figure, ktoru
+        moze volajuci ulozit alebo poslat na Discord.
         """
 
         # Ziskame historicke merania.
@@ -340,6 +386,10 @@ class AirQualityApp:
         """
         Vypocita zakladne statistiky vybranej latky
         za pozadovane obdobie.
+
+        Parametre sa validuju v get_history. Slovnik obsahuje pocet platnych hodnot, priemer,
+        median, minimum, maximum a vyberovu smerodajnu odchylku. Pri jedinom merani je std
+        NaN. Prazdne obdobie vyvola ValueError.
         """
 
         # Ziskame historicke merania vybranej latky.
@@ -376,6 +426,11 @@ class AirQualityApp:
         """
         Predpovie koncentraciu PM2.5 o 1, 6 alebo 24 hodin
         od posledneho platneho historickeho merania.
+
+        horizon je kluc v slovniku nacitanych modelov, v beznom pouziti 1, 6 alebo 24.
+        Vysledny slovnik nesie horizont, zdrojovy cas, cielovy cas a jednu predikovanu
+        koncentraciu. Predpoved sa viaze na historicky dataset. Metoda vyvola ValueError, ak
+        chyba dataset, model, platna PM2.5 alebo pripraveny vstupny riadok.
         """
 
         # Skontrolujeme, ci su data nacitane.
@@ -390,7 +445,8 @@ class AirQualityApp:
                 f"Model pre horizont {horizon}h nie je dostupny."
             )
 
-        # Vyberieme merania s platnou aktualnou PM2.5.
+        # Filtrovanie sluzi iba na urcenie zdrojoveho casu. Pre vypocet lagov treba povodnu
+        # hodinovu os, lebo odstranenie medzier by posunulo ich skutocny cas.
         valid_data = self.data.dropna(
             subset=["pm25"]
         )
@@ -403,7 +459,8 @@ class AirQualityApp:
         # Najdeme posledny dostupny cas merania.
         latest_time = valid_data["datetime"].max()
 
-        # Vytvorime vstupne atributy pre zvoleny horizont.
+        # Pouzijeme rovnaky build ako pri trenovani. Vytvori lagy aj kalendarne atributy pre
+        # celu tabulku. Pri samotnej predikcii buduci target nepotrebujeme.
         features = self.feature_engineering.build(
             self.data,
             horizon=horizon
@@ -423,7 +480,10 @@ class AirQualityApp:
         # Ziskame variant vstupov pouzity pri trenovani modelu.
         variant = self.model_info[horizon]["variant"]
 
-        # Vyberieme spravne vstupne atributy podla variantu.
+        # X je tabulka s rovnakymi stlpcami a poradim ako pri trenovani. prepare_xy tu
+        # nevolame, lebo by mohla odstranit riadok bez znameho ciela.
+        # Pripadnu chybajucu historiu alebo koncentraciu inej latky spracuje imputer ulozeny
+        # v Pipeline.
         X = self.feature_engineering.select_features(
             latest_features,
             variant
@@ -432,7 +492,8 @@ class AirQualityApp:
         # Ziskame natrenovany model.
         model = self.models[horizon]
 
-        # Vypocitame predikciu.
+        # Model vracia pole s predikciou pre kazdy riadok X. Index [0] vyberie prvu hodnotu a
+        # float ju prevedie na bezne cislo Pythonu pre dalsie pouzitie.
         prediction = float(model.predict(X)[0])
 
         # Vypocitame cas, pre ktory plati predikcia.

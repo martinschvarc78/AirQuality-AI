@@ -9,6 +9,10 @@ from src.data_loader import DataLoader
 def test_load_zip():
     """
     Overi nacitanie CSV dat zo ZIP archivu.
+
+    Synteticky archiv obsahuje presne dva riadky s dopredu znamymi hodnotami a hlavickou.
+    TemporaryDirectory po ukonceni with odstrani testovacie subory. Assert porovnava velkost,
+    strukturu a konkretne hodnoty nacitaneho CSV.
     """
 
     # Vytvorime docasny priecinok pre testovacie data.
@@ -57,6 +61,9 @@ def test_load_zip():
 def test_missing_zip():
     """
     Overi spracovanie neexistujuceho ZIP suboru.
+
+    Docasny priecinok je prazdny. FileNotFoundError musi vzniknut pri kontrole cesty. Vetva
+    else v try sa vykona len bez vynimky a oznaci test za neuspesny.
     """
 
     with TemporaryDirectory() as temp_dir:
@@ -79,6 +86,9 @@ def test_missing_zip():
 def test_missing_csv():
     """
     Overi spracovanie ZIP archivu bez data.csv.
+
+    Archiv existuje, ale obsahuje iny nazov. Ocakavany ValueError a cast jeho textu potvrdia,
+    ze chyba vznikla pri kontrole obsahu archivu.
     """
 
     with TemporaryDirectory() as temp_dir:

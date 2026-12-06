@@ -15,7 +15,12 @@ from src.feature_engineering import FeatureEngineering
 
 
 def main() -> None:
-    """Overi nacitanie a funkcnost ulozenych modelov."""
+    """Overi nacitanie a funkcnost ulozenych modelov.
+
+    Rucna kontrola serializovanych modelov na prvych piatich dostupnych testovacich vstupoch
+    pre kazdy horizont. Vypis sluzi na kontrolu nacitania a kompatibility vstupu. Skript
+    nepocita metriky.
+    """
 
     print("=== Kontrola ulozenych modelov ===")
 
@@ -65,7 +70,8 @@ def main() -> None:
         # Pripravime vstupy a cielove hodnoty.
         X_test, _ = feature_engineering.prepare_xy(test)
 
-        # Pouzijeme variant C.
+        # Rucna kontrola ma napevno variant C. Predikcia tu predpoklada, ze vsetky nacitane
+        # modely boli natrenovane s tymito desiatimi stlpcami.
         X_test = feature_engineering.select_features(
             X_test,
             "C"

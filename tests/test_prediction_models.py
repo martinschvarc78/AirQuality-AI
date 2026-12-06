@@ -13,6 +13,10 @@ from sklearn.exceptions import NotFittedError
 def test_model_training():
     """
     Overi trenovanie a predikciu vsetkych troch modelov.
+
+    Synteticke periodicity z list comprehension pouzivaju i % n ako zvysok po deleni, takze
+    sa koncentracie opakuju. Kontrola cieli na dedicnost, spolocne rozhranie a schopnost
+    vratit konecne cisla. Metriky presnosti sa na tychto treningovych riadkoch neoveruju.
     """
 
     # Vytvorime 50 hodin testovacich merani.
@@ -60,7 +64,8 @@ def test_model_training():
         # Natrenujeme model na testovacich datach.
         model.train(X, y)
 
-        # Vytvorime predikcie pre prvych 5 zaznamov.
+        # iloc[:5] vezme prve pat riadkov podla pozicie. np.isfinite vytvori masku, ktora
+        # odmietne NaN aj nekonecno, a all() potvrdi platnost kazdej predikcie.
         predictions = model.predict(X.iloc[:5])
 
         # Model musi vratit 5 predikcii.
@@ -77,6 +82,10 @@ def test_model_training():
 def test_untrained_model():
     """
     Overi, ze model nemoze predikovat pred natrenovanim.
+
+    Jediny riadok ma spravnych desat stlpcov, aby test cielil na chybajuci nauceny stav. Pre
+    kazdu novu instanciu sa ocakava NotFittedError. Ak predict prejde, vetva else zlyha cez
+    assert False.
     """
 
     # Vytvorime jeden testovaci zaznam.

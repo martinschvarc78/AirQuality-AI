@@ -19,7 +19,12 @@ import matplotlib.pyplot as plt
 
 
 def main() -> None:
-    """Vyhodnoti finalne modely na roku 2025."""
+    """Vyhodnoti finalne modely na roku 2025.
+
+    Pre kazdy horizont nacita model a jeho variant z vysledkov predchadzajucich faz. Rok 2025
+    sluzi ako nezavisly test. Skript nic netrenuje a podla testu nemeni konfiguraciu. Ulozi
+    graf a spolocny CSV s vysledkami modelov aj PersistenceBaseline.
+    """
 
     print("=== Finalne vyhodnotenie - rok 2025 ===")
 
@@ -82,7 +87,9 @@ def main() -> None:
             test
         )
 
-        # Pre ferove porovnanie vyberieme hodiny,
+        # prepare_xy ponechalo riadky so znamym cielom. notna potom vyberie aj dostupnu
+        # aktualnu PM2.5, ktoru pouziva baseline ako predikciu.
+        # Pouzitim rovnakej masky na X a y sa oba modely porovnaju na totoznych hodinach.
         # v ktorych ma baseline dostupnu PM2.5.
         valid_mask = X_test["pm25"].notna()
 
@@ -101,12 +108,14 @@ def main() -> None:
 
 
         # Vytvorime graf predikcii pre kazdy horizont.
-        # Zobrazime prvych 7 dni testovacieho obdobia.
+        # Pri suvislej sade 168 hodin pokryje tyzden. Po filtroch sa graf riadi poctom
+        # dostupnych vzoriek, ktore mozu mat medzery.
 
         # Vyberieme maximalne 168 hodin.
         count = min(168, len(y_common))
 
-        # Ziskame casy cielovych hodnot.
+        # loc vyberie casy podla indexov riadkov X_common a iloc[:count] vezme prve pozicie
+        # po tomto vybere.
         # Pouzivame target_datetime, pretoze predikujeme
         # koncentraciu v buducnosti.
         prediction_times = test.loc[

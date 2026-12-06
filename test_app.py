@@ -8,7 +8,12 @@ import matplotlib.pyplot as plt
 
 
 def main() -> None:
-    """Otestuje nacitanie dat a modelov."""
+    """Otestuje nacitanie dat a modelov.
+
+    Rucne preverenie skutocnych CSV a modelov. Vypise hodnoty z AirQualityApp a ulozi a
+    zobrazi grafy. Pytest sada v tests/ pouziva samostatne automaticke overenia so
+    syntetickymi datami.
+    """
 
     print("=== Test AirQualityApp ===")
 

@@ -2,7 +2,7 @@
 """
 AirQuality AI - automaticke testovanie aplikacie.
 
-Testy vyuzivaju prikaz assert bez kniznice pytest.
+Pytest zbiera testovacie funkcie a vyhodnocuje ich prikazy assert.
 """
 
 import pandas as pd
@@ -13,6 +13,9 @@ from src.air_quality_app import AirQualityApp
 def create_test_app():
     """
     Vytvori aplikaciu s jednoduchymi testovacimi datami.
+
+    Vracia AirQualityApp so styrmi rucne zvolenymi meraniami. Zname koncentracie umoznia
+    overit hranice dni a statistiky bez zavislosti od suborov alebo modelov.
     """
 
     # Vytvorime objekt hlavnej aplikacie.
@@ -40,6 +43,9 @@ def create_test_app():
 def test_history():
     """
     Overi spravnost vyberu historickych merani.
+
+    Posledny riadok je 2. januara o 23:00, preto test zachyti predcasne ukoncenie intervalu.
+    assert vyvola AssertionError, ak je podmienka nepravdiva, co pytest vykaze ako neuspech.
     """
 
     app = create_test_app()
@@ -63,6 +69,9 @@ def test_history():
 def test_statistics():
     """
     Overi spravnost vypoctu statistik.
+
+    Synteticke hodnoty 10, 20, 30 a 40 maju priemer aj median 25. Ocakavane minimum, maximum
+    a pocet su odvoditelne priamo z tychto styroch hodnot.
     """
 
     app = create_test_app()
@@ -86,6 +95,9 @@ def test_statistics():
 def test_missing_values():
     """
     Overi spracovanie chybajucich merani.
+
+    Stlpec no2 obsahuje jednu chybajucu hodnotu. Zahrnuty interval ma styri casy, no
+    statistika pocita iba tri dostupne koncentracie.
     """
 
     app = create_test_app()
@@ -105,6 +117,9 @@ def test_missing_values():
 def test_invalid_pollutant():
     """
     Overi, ze neznama latka vyvola chybu.
+
+    Neznamy kod musi prejst do vetvy ValueError. Navrat z except ukonci uspesny test. Ak
+    aplikacia chybu nevyvola, vykona sa assert False.
     """
 
     app = create_test_app()
@@ -127,6 +142,9 @@ def test_invalid_pollutant():
 def test_invalid_date():
     """
     Overi, ze neplatny datum vyvola chybu.
+
+    Vstup s neplatnym datumom ma vyvolat ValueError. Chyba ineho typu sa nespracuje a bez
+    vynimky test zlyha na assert False.
     """
 
     app = create_test_app()
@@ -152,11 +170,18 @@ class TestPredictionModel:
 
     Namiesto skutocneho ML modelu vracia
     vzdy rovnaku koncentraciu PM2.5.
+
+    Testovacia nahrada skutocneho regresora bez nauceneho stavu. Poskytuje metodu predict s
+    rovnakym sposobom volania, takze AirQualityApp moze pouzit nahradu vdaka rovnakemu
+    rozhraniu bez dedicnosti.
     """
 
     def predict(self, X):
         """
         Vrati jednu testovaciu predikciu.
+
+        X vzniklo v AirQualityApp. Overujeme pocet a vybrane nazvy stlpcov a vratime zoznam s
+        konstantou. To izoluje kontrolu aplikacie od presnosti algoritmu.
         """
 
         # Skontrolujeme pocet vstupnych atributov.
@@ -175,6 +200,10 @@ class TestPredictionModel:
 def test_prediction():
     """
     Overi spravnost predikcie a cieloveho casu.
+
+    Synteticka hodinova os a model s konstantnym vystupom umoznuju overit hodnotu, horizont a
+    posun casu pre 1, 6 a 24 h. Ten isty postup testuje zostavenie variantu C bez pristupu na
+    disk.
     """
 
     app = create_test_app()
@@ -234,6 +263,9 @@ def test_prediction():
 def test_invalid_horizon():
     """
     Overi odmietnutie nepodporovaneho horizontu.
+
+    Pre 12 hodin chyba kluc v slovniku modelov. Test ocakava ValueError namiesto pokusu
+    predikovat.
     """
 
     app = create_test_app()
@@ -253,6 +285,9 @@ def test_invalid_horizon():
 def main():
     """
     Spusti vsetky automaticke testy.
+
+    Pri priamom spusteni zavola jednotlive automaticke kontroly. Pytest ich zbiera podla ich
+    vlastnych mien.
     """
 
     print("=== Testovanie AirQuality AI ===")

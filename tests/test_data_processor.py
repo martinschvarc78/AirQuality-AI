@@ -7,6 +7,10 @@ from src.data_processor import DataProcessor
 def test_clean():
     """
     Overi cistenie historickych merani CHMU.
+
+    Paticu rucne zvolenych riadkov pouzivame na rozlisenie zleho casu, neplatneho typu a
+    neciselnej koncentracie. Prvy pripad znizi pocet riadkov na styri. Zostavajuce dva
+    pripady maju uchovat cas a vyrobit NaN. pd.isna je vhodne, lebo NaN sa nerovna samo sebe.
     """
 
     # Vytvorime testovacie merania.
@@ -58,6 +62,9 @@ def test_clean():
 def test_duplicates():
     """
     Overi detekciu duplicitnych casovych znaciek.
+
+    Tri vyskyty jedneho casu znamenaju dva nadbytocne riadky. Po drop_duplicates ostane prvy
+    a druhy assert overi nulovy pocet duplicit.
     """
 
     # Vytvorime merania s opakujucimi sa casmi.
@@ -98,6 +105,10 @@ def test_merge_pollutants():
     """
     Overi spojenie styroch latok a doplnenie
     chybajucich hodin.
+
+    Kazda latka ma synteticke riadky o polnoci a o 02:00. Vysledok ma mat tri hodiny. Stredny
+    riadok obsahuje same NaN, kym o 02:00 chyba len NO2 pre typ 7. Assert zaroven overuje
+    zarovnanie zvysnych koncentracii a jedinecnost casov.
     """
 
     # V datach chyba meranie o 01:00.
@@ -180,6 +191,9 @@ def test_merge_pollutants():
 def test_merge_duplicates():
     """
     Overi, ze spajanie dat odmietne duplicitne merania.
+
+    Rovnake casy PM2.5 su zamerne a lisia sa hodnotou. ValueError s textom Duplicity overuje,
+    ze spracovanie ich odmietne pred spojenim. Vetva else zlyha, ked metoda skonci bez chyby.
     """
 
     # PM2.5 obsahuje dva zaznamy s rovnakym casom.

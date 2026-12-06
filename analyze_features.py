@@ -17,7 +17,12 @@ import matplotlib.pyplot as plt
 
 
 def main() -> None:
-    """Vypocita Mutual Information na treningovych datach."""
+    """Vypocita Mutual Information na treningovych datach.
+
+    Pre horizonty 1, 6 a 24 h odhadne Mutual Information pre vsetkych desat atributov.
+    Pouzije iba treningove roky 2021-2023. Vytvori samostatne CSV aj spolocny graf. Skore sa
+    pouziva na analyzu a tu nijako nemeni definiciu variantov A/B/C.
+    """
 
     print("=== Mutual Information - AirQuality AI ===")
 
@@ -86,7 +91,8 @@ def main() -> None:
             header=True
         )
 
-    # Vytvorime spolocnu tabulku MI.
+    # Kazdy zaznam slovnika je Series s nazvami atributov v indexe. DataFrame ich zarovna
+    # podla tychto nazvov, aj ked sa poradie zo sort_values pre jednotlive horizonty lisi.
     mi_table = pd.DataFrame(all_mi_scores)
 
     # Vytvorime porovnavaci graf.

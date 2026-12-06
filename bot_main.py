@@ -15,13 +15,16 @@ from io import BytesIO
 import matplotlib.pyplot as plt
 
 
-# Nacitame premenne zo suboru .env.
+# load_dotenv nacita hodnoty z .env do prostredia procesu. getenv nasledujucim volanim ziska
+# DISCORD_TOKEN alebo None, ak chyba. Bot token pouzije na prihlasenie.
 load_dotenv()
 
 # Ziskame prihlasovaci token bota.
 TOKEN = os.getenv("DISCORD_TOKEN")
 
-# Zapneme opravnenia potrebne pre textove prikazy.
+# Gateway intents urcuju, ake udalosti a udaje dostane bot. message_content spristupnuje text
+# spravy, z ktoreho commands.Bot rozpozna prefix a argumenty.
+# Tento intent potrebuje povolenie aj v nastaveni aplikacie na Discorde.
 intents = discord.Intents.default()
 intents.message_content = True
 
@@ -42,13 +45,16 @@ POLLUTANT_NAMES = {
 
 
 
-# Vytvorime hlavny objekt aplikacie.
+# Jedna instancia AirQualityApp obsluhuje vsetky prikazy. Dataset a modely sa nacitaju pri
+# nacitani modulu pred spustenim bot.run.
+# Chyba pri nacitani teda ukonci start este pred pripojenim.
 app = AirQualityApp()
 
 # Nacitame historicke merania.
 app.load_data()
 
-# Zatial nacitame aj modely, ktore budeme
+# Nacitame ulozene modely aj konfiguracie, ktore !predikcia pouzije pre format vstupu a
+# zobrazenie nazvu modelu.
 # potrebovat pre prikaz !predikcia.
 app.load_models()
 
@@ -57,6 +63,9 @@ app.load_models()
 async def on_ready():
     """
     Spusti sa po uspesnom pripojeni bota k Discordu.
+
+    Dekorator bot.event registruje korutinu podla nazvu udalosti. Discord ju zavola po
+    priprave klienta. Pri opatovnom pripojeni sa moze spustit znova.
     """
 
     print("=== AirQuality AI - Discord bot ===")
@@ -68,6 +77,10 @@ async def on_ready():
 async def pomoc(ctx):
     """
     Zobrazi dostupne prikazy aplikacie.
+
+    Dekorator bot.command registruje funkciu pod zadanym menom. ctx obsahuje kontext prikazu,
+    napriklad cielovy kanal. Funkcia async vytvara korutinu. await pri ctx.send umozni cyklu
+    udalosti spracuvat dalsiu pracu, kym sietove odoslanie caka na odpoved.
     """
 
     message = (
@@ -89,6 +102,10 @@ async def pomoc(ctx):
 async def stav(ctx):
     """
     Zobrazi posledne dostupne historicke merania.
+
+    ctx urcuje, kam odoslat spravu. Prikaz pyta od aplikacie poslednu znamu hodnotu kazdej
+    latky a zobrazi jej cas. Embed sklada nadpis, opis a polia, ktore Discord formatuje ako
+    jeden strukturovany blok.
     """
 
     # Ziskame posledne platne merania.
@@ -144,6 +161,10 @@ async def graf(
 
     Priklad:
     !graf pm25 2025-01-01 2025-01-07
+
+    pollutant vybera latku a start_date a end_date vymedzuju zahrnute dni. Aplikacia overi
+    datumy, rozsah aj dostupnost. ctx.send posle popis spolu s obrazkovou prilohou. Hodnoty
+    spracovane aplikaciou mozu vyvolat ValueError s textom pre pouzivatela.
     """
 
     # Upravime nazov latky na male pismena.
@@ -171,7 +192,9 @@ async def graf(
                 dpi=150
             )
 
-            # Presunieme poziciu na zaciatok suboru.
+            # Po zapise je kurzor na konci BytesIO. seek(0) vrati kurzor na zaciatok PNG pred
+            # odoslanim. await prebehne vnutri with, aby prud zostal otvoreny pocas citania
+            # prilohy.
             image_buffer.seek(0)
 
             # Vytvorime Discord prilohu.
@@ -196,7 +219,8 @@ async def graf(
         await ctx.send(f"Chyba: {error}")
 
     finally:
-        # Po pouziti zavrieme matplotlib obrazok.
+        # finally prebehne aj pri vynimke z ulozenia alebo odoslania. Ked sa podarilo
+        # priradit figuru, plt.close ju odregistruje z Matplotlib a umozni uvolnit zdroje.
         if fig is not None:
             plt.close(fig)
 
@@ -213,6 +237,10 @@ async def statistiky(
 
     Priklad:
     !statistiky pm25 2025-01-01 2025-01-31
+
+    pollutant sa normalizuje na male pismena. Datumove retazce dostane AirQualityApp, ktora
+    vrati statistiky z platnych merani alebo vyvola ValueError. ctx.send doruci embed alebo
+    text tejto chyby.
     """
 
     # Upravime nazov latky na male pismena.
@@ -283,6 +311,10 @@ async def predikcia(ctx, horizon: int):
 
     Priklad:
     !predikcia 6
+
+    Anotacia horizon: int umozni discord.py prevod argumentu na cele cislo pred zavolanim
+    korutiny. AirQualityApp vyberie model pre tento horizont, vypocita predpoved od poslednej
+    platnej PM2.5 a vrati jej casy. Embed zobrazi vysledok a nazov modelu z model_info.
     """
 
     try:
@@ -355,6 +387,10 @@ async def predikcia(ctx, horizon: int):
 def main():
     """
     Spusti Discord bota.
+
+    Kontrola TOKEN ukonci spustenie cez ValueError, ked hodnota chyba alebo je prazdna.
+    bot.run riadi cyklus udalosti a pripojenie. Registracie dekoratorov su hotove pred
+    vstupom do tejto funkcie.
     """
 
     # Skontrolujeme, ci bol token nacitany.
@@ -371,6 +407,10 @@ def main():
 async def on_command_error(ctx, error):
     """
     Spracuje chyby pri zadavani Discord prikazov.
+
+    Prijima kontext ctx a objekt error z Discord kniznice. Chybajuci argument dostane priklad
+    daneho prikazu. Chybny prevod typu alebo neznamy prikaz maju samostatne vetvy. Ostatne
+    chyby sa vypisu v terminali a kanal dostane vseobecne hlasenie.
     """
 
     # Ak pouzivatel nezada povinny parameter.
@@ -423,5 +463,7 @@ async def on_command_error(ctx, error):
         )
 
 
+# Pri priamom spusteni sa spusti bot.run cez main. Pri importe sa vykona inicializacia modulu
+# vratane nacitania dat a registracie prikazov.
 if __name__ == "__main__":
     main()

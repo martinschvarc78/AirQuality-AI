@@ -30,6 +30,10 @@ def check_environment() -> None:
     """
     Nacita premenne prostredia a vypise
     zakladne informacie o knizniciach.
+
+    load_dotenv nacita konfiguraciu a getenv pouzije nahradny text, ked CHMU_STATION_ID
+    chyba. Hodnota stanice sa tu vypise. Vyber archivov robi DataLoader cez pevne registracne
+    identifikatory.
     """
 
     # Nacitame premenne zo suboru .env.
@@ -50,6 +54,11 @@ def check_environment() -> None:
 def main() -> None:
     """
     Hlavna funkcia aplikacie.
+
+    Nacitava ZIP archivy pripravene cez prepare_data.py a sklada spracovany CSV. Potom
+    vytvori statistiky, korelacie a grafy. Na zaver porovna 3 horizonty x 3 varianty
+    atributov x 3 regresory, teda 27 validacnych behov. Modely z tychto behov sa neukladaju.
+    best_models.csv odovzda vybrane konfiguracie skriptu train.py.
     """
 
     # Skontrolujeme prostredie.
@@ -71,7 +80,8 @@ def main() -> None:
         # Celkovy pocet zaznamov
         total = len(data)
 
-        # Pocet verifikovanych merani
+        # Porovnanie vytvori masku, ktorej sucet pocita True. Tato vstupna diagnostika
+        # sleduje kod 9. Platnost casu a cisla sa overuje pri cisteni.
         valid = (data["ID_VALUE_TYPE"] == 9).sum()
 
         # Pocet ostatnych zaznamov
@@ -112,7 +122,10 @@ def main() -> None:
     print("\nDuplicitne casove znacky:")
     print(duplicate_times)
 
-    # Overime, ci medzi zaznamami nie su casove medzery.
+    # diff() odcita od kazdeho casu predchadzajuci cas, preto prvy rozdiel chyba a dropna ho
+    # vynecha.
+    # Porovnanie s jednou hodinou odhali intervaly, pre ktore by riadkovy posun nezodpovedal
+    # hodinovemu.
     time_differences = merged_data["datetime"].diff().dropna()
 
     missing_intervals = (time_differences != pd.Timedelta(hours=1)).sum()
@@ -256,7 +269,8 @@ def main() -> None:
             horizon=horizon
         )
 
-        # Chronologicke rozdelenie dat.
+        # Modely sa ucia na 2021-2023 a porovnavaju na roku 2024. Tretia cast sa priradi do
+        # _, lebo testovaci rok 2025 sa nepouziva na vyber konfiguracie.
         train_h, val_h, _ = feature_engineering.split_data(
             features_h
         )
@@ -270,7 +284,9 @@ def main() -> None:
             val_h
         )
 
-        # Pouzijeme spolocne validacne hodiny.
+        # notna() oznaci validacne hodiny s aktualnou PM2.5. Rovnakou maskou cez loc
+        # vyberieme X aj y, aby sa kazda konfiguracia hodnotila na rovnakych dvojiciach pre
+        # svoj horizont.
         common_mask = X_val_h["pm25"].notna()
 
         X_val_common = X_val_h.loc[common_mask]
@@ -289,7 +305,10 @@ def main() -> None:
                 variant
             )
 
-            # Natrenujeme a vyhodnotime vsetky modely.
+            # Slovnik obsahuje triedy. Volanie model_class() vytvori novu instanciu pre
+            # konkretnu kombinaciu.
+            # Polymorfne volania train a predict umoznia pouzit rovnaky cyklus pre vsetky
+            # algoritmy.
             for model_name, model_class in model_classes.items():
 
                 model = model_class()
@@ -331,7 +350,9 @@ def main() -> None:
 
     print("\nExperimenty boli uspesne ulozene.")
 
-    # Vyber najlepsich modelov podla MAE.
+    # groupby rozdeli vysledky podla horizontu. idxmin vrati index riadka s najnizsou MAE v
+    # kazdej skupine, pri zhode prvy.
+    # loc vyberie cele konfiguracie. RMSE a R2 ostavaju doplnkovymi metrikami.
     print("\n=== Najlepsie modely podla MAE ===")
 
     best_indices = experiment_table.groupby(

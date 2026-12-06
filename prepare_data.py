@@ -21,7 +21,12 @@ REGISTRATIONS = {
 
 
 def prepare_data():
-    """Vyberie pozadovane ZIP subory z hlavneho archivu."""
+    """Vyberie pozadovane ZIP subory z hlavneho archivu.
+
+    Pre roky 2021 az 2025 a styri registracie skopiruje vnutorne archivy do data/raw/<rok>,
+    odkial ich cita DataLoader. Chybajuci hlavny archiv ukonci krok cez return, chyby poctu
+    zhod sa vypisu a cyklus pokracuje dalsou kombinaciou.
+    """
 
     # Skontrolujeme existenciu hlavneho archivu
     if not SOURCE.is_file():
@@ -46,7 +51,9 @@ def prepare_data():
                 # Nazov hladaneho suboru
                 filename = f"{year}_{registration}.zip"
 
-                # Vyhladame presnu zhodu nazvu suboru
+                # List comprehension prejde nazvy poloziek v hlavnom ZIPe. Path(name).name
+                # odstrani adresarovu cast, takze porovnavame presny nazov suboru aj vo
+                # vnorenych priecinkoch.
                 matches = [
                     name for name in files
                     if Path(name).name == filename
@@ -63,7 +70,10 @@ def prepare_data():
 
                     # Nacitame obsah vnutorneho ZIP suboru
                     with archive.open(matches[0]) as source:
-                        # Zapiseme ho do noveho suboru
+                        # open(..., "wb") otvori vystup pre bajty a existujuci subor prepise.
+                        # copyfileobj kopiruje prud po castiach.
+                        # Vnorene with uzavru vstup aj vystup aj pri chybe a vnutorny archiv
+                        # ostane vo formate ZIP.
                         with open(output, "wb") as target:
                             import shutil
                             shutil.copyfileobj(source, target)

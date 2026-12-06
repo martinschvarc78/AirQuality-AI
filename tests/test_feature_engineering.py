@@ -7,6 +7,10 @@ from src.feature_engineering import FeatureEngineering
 def test_lags_and_targets():
     """
     Overi spravnost historickych a cielovych hodnot.
+
+    Hodnota pm25 sa v syntetickom rade rovna pozicii riadka, preto su ocakavane lagy pre
+    riadok 6 rovne 5, 3 a 0. Znamy rastuci rad umoznuje odhalit zamenene znamienko posunu
+    alebo posun o nespravny pocet riadkov.
     """
 
     # Vytvorime 40 hodin testovacich merani.
@@ -38,7 +42,8 @@ def test_lags_and_targets():
         assert features.loc[6, "pm25_lag3"] == 3.0
         assert features.loc[6, "pm25_lag6"] == 0.0
 
-        # Ciel musi byt hodnota z buducej hodiny.
+        # Ciel musi byt hodnota z buducej hodiny. Pri pravidelnom rade je jej pozicia 6 +
+        # horizon, co sa da priamo previest na ocakavanu koncentraciu.
         assert features.loc[6, "target"] == float(6 + horizon)
 
         # Overime aj cas cielovej predikcie.
@@ -56,6 +61,10 @@ def test_time_split():
     """
     Overi chronologicke rozdelenie dat bez uniku
     cielovych hodnot medzi treningom, validaciou a testom.
+
+    Synteticka suvisla os obsahuje obe hranice. Posledny pripustny ciel je hodinu pred
+    hranicou, preto ocakavany cas vstupu odcita horizon + 1. Assert s all() overi podmienku
+    pre kazdy riadok, kontroly empty brania prazdnemu uspechu.
     """
 
     # Vytvorime suvisle hodinove data cez hranice rokov.
@@ -129,6 +138,10 @@ def test_final_split():
     """
     Overi finalne rozdelenie dat na trening a test.
     Treningove ciele nesmu zasahovat do roku 2025.
+
+    Synteticke hodiny okolo prelomu 2024 a 2025 odhalia ciele prekrocujuce zaciatok testu.
+    Skuska prepare_xy overuje aj odstranenie neznamych cielov a rovnaky pocet riadkov vo
+    vstupoch aj cieloch.
     """
 
     # Vytvorime hodinove merania cez hranicu rokov.
@@ -199,6 +212,10 @@ def test_final_split():
 def test_feature_variants():
     """
     Overi vyber vstupnych atributov pre varianty A, B a C.
+
+    Pre vsetky varianty porovnava presne poradie stlpcov aj zachovanie riadkov. Synteticka
+    sada spristupni vsetky kandidatske atributy. Neexistujuci variant D musi skoncit cez
+    ValueError.
     """
 
     # Vytvorime testovacie hodinove merania.

@@ -9,6 +9,10 @@ class DataLoader:
     """
     Trieda na nacitavanie historickych merani CHMU
     zo ZIP archivov.
+
+    Uchovava cestu data_folder a pozna strukturu archivov podla roka a registracie.
+    DataProcessor dostava nacitane tabulky bez zavislosti od ZIP formatu. Trieda tak oddeluje
+    citanie suborov od pravidiel cistenia.
     """
 
     def __init__(self, data_folder: str = "data/raw"):
@@ -18,7 +22,9 @@ class DataLoader:
         data_folder: Priecinok s historickymi datami.
         """
 
-        # Ulozime cestu k priecinku so vstupnymi datami.
+        # self odkazuje na konkretnu instanciu. Kazdy loader moze mat inu zakladnu cestu,
+        # napriklad docasny adresar v testoch.
+        # Path umoznuje skladat casti cesty operatorom / a zohladni oddelovace systemu.
         self.data_folder = Path(data_folder)
 
     def load_zip(
@@ -31,6 +37,10 @@ class DataLoader:
         registration_id: ID registracie (napr. 40288).
 
         Vracia tabulku pandas DataFrame.
+
+        Chybajuci subor vyvola FileNotFoundError. Pokial archiv existuje, ale nema polozku
+        data.csv v koreni, metoda vyvola ValueError. Obsah CSV vrati v povodnej stlpcovej
+        strukture pre dalsie cistenie.
         """
 
         # Zostavime nazov ZIP suboru.
@@ -45,7 +55,9 @@ class DataLoader:
                 f"Subor neexistuje: {file_path}"
             )
 
-        # Otvorime ZIP archiv na citanie.
+        # Vonkajsi with zavrie ZIP aj pri vynimke. Vnutorny with spravuje citaci prud pre
+        # jednu polozku archivu.
+        # Pandas cita prud priamo, takze data.csv sa najprv nemusi rozbalit na disk.
         with ZipFile(file_path, "r") as archive:
 
             # Ziskame zoznam suborov v archive.
@@ -72,6 +84,10 @@ class DataLoader:
 
         Vracia slovnik, ktory obsahuje nacitane
         DataFrame tabulky.
+
+        Kluc (year, pollutant) rozlisuje aj tabulky tej istej latky z roznych rokov. Vnorene
+        cykly nacitaju styri registracie za kazdy z piatich rokov. Chyba pri ktoromkolvek
+        archive ukonci nacitavanie vynimkou z load_zip().
         """
 
         # Registracne ID jednotlivych latok
