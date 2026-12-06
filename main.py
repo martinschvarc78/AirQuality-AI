@@ -1,9 +1,10 @@
-
 """
-Hlavny vstupny bod pre konzolove spustenie AirQuality AI.
+Hlavny skript projektu AirQuality AI.
 
-V tejto faze kontroluje prostredie a testuje
-nacitavanie historickych merani CHMU.
+Nacitava a spracovava historicke merania CHMU,
+vykonava statisticku a korelacnu analyzu,
+vytvara grafy a porovnava regresne modely
+pre predikciu koncentracie PM2.5.
 """
 
 import os
@@ -19,7 +20,6 @@ from src.data_analyzer import DataAnalyzer
 import matplotlib.pyplot as plt
 from src.visualizer import Visualizer
 from src.feature_engineering import FeatureEngineering
-from src.models.baseline import PersistenceBaseline
 from src.model_evaluator import ModelEvaluator
 from src.models.linear_regression import LinearRegressionModel
 from src.models.decision_tree import DecisionTreeModel
@@ -88,39 +88,10 @@ def main() -> None:
             f"Uspesnost: {valid_percent:.2f} %"
         )
 
-    # 5. Test spracovania dat PM2.5
-    print("\n=== Test DataProcessor ===")
-
-    # Vytvorime objekt triedy DataProcessor.
-    processor = DataProcessor()
-
-    # Zoberieme povodne merania PM2.5 za rok 2025.
-    original_data = datasets[(2025, "pm25")]
-
-    # Vycistime ich.
-    cleaned_data = processor.clean(original_data)
-
-    # Vypiseme prvych 5 riadkov.
-    print("\nPrvych 5 vycistenych merani:")
-    print(cleaned_data.head())
-
-    # Spocitame chybajuce koncentracie.
-    print("\nPocet chybajucich hodnot:")
-    print(cleaned_data["VALUE"].isna().sum())
-
-    # Skontrolujeme pocet riadkov.
-    print("\nPocet riadkov po cisteni:")
-    print(len(cleaned_data))
-
-    # Skontrolujeme duplicitne casove znacky.
-    duplicate_count = processor.check_duplicates(cleaned_data)
-
-    print("\nPocet duplicitnych casov:")
-    print(duplicate_count)
-
-    # Spojime vsetky styri veliciny.
+    # Spojime vsetky styri veliciny do jedneho datasetu.
     print("\n=== Spojenie merani ===")
 
+    processor = DataProcessor()
     merged_data = processor.merge_pollutants(datasets)
 
     # Vypiseme prvych pat riadkov.
