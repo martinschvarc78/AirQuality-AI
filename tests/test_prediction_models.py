@@ -20,6 +20,17 @@ def test_model_training():
     """
 
     # Vytvorime 50 hodin testovacich merani.
+    pm25_values = []
+    pm10_values = []
+    no2_values = []
+    o3_values = []
+
+    for i in range(50):
+        pm25_values.append(float(10 + i % 10))
+        pm10_values.append(float(15 + i % 8))
+        no2_values.append(float(8 + i % 6))
+        o3_values.append(float(40 + i % 12))
+
     data = pd.DataFrame({
         "datetime": pd.date_range(
             "2025-01-01",
@@ -27,10 +38,10 @@ def test_model_training():
             freq="h",
             tz="UTC"
         ),
-        "pm25": [float(10 + i % 10) for i in range(50)],
-        "pm10": [float(15 + i % 8) for i in range(50)],
-        "no2": [float(8 + i % 6) for i in range(50)],
-        "o3": [float(40 + i % 12) for i in range(50)]
+        "pm25": pm25_values,
+        "pm10": pm10_values,
+        "no2": no2_values,
+        "o3": o3_values
     })
 
     # Pripravime vstupne a cielove hodnoty.

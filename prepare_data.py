@@ -51,13 +51,14 @@ def prepare_data():
                 # Nazov hladaneho suboru
                 filename = f"{year}_{registration}.zip"
 
-                # List comprehension prejde nazvy poloziek v hlavnom ZIPe. Path(name).name
+                # Cyklus prejde nazvy poloziek v hlavnom ZIPe. Path(name).name
                 # odstrani adresarovu cast, takze porovnavame presny nazov suboru aj vo
                 # vnorenych priecinkoch.
-                matches = [
-                    name for name in files
-                    if Path(name).name == filename
-                ]
+                matches = []
+
+                for name in files:
+                    if Path(name).name == filename:
+                        matches.append(name)
 
                 if len(matches) == 1:
 

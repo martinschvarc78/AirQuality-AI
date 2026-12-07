@@ -14,6 +14,11 @@ def test_lags_and_targets():
     """
 
     # Vytvorime 40 hodin testovacich merani.
+    pm25_values = []
+
+    for i in range(40):
+        pm25_values.append(float(i))
+
     data = pd.DataFrame({
         "datetime": pd.date_range(
             "2025-01-01",
@@ -21,7 +26,7 @@ def test_lags_and_targets():
             freq="h",
             tz="UTC"
         ),
-        "pm25": [float(i) for i in range(40)],
+        "pm25": pm25_values,
         "pm10": [10.0] * 40,
         "no2": [20.0] * 40,
         "o3": [30.0] * 40
@@ -75,9 +80,14 @@ def test_time_split():
         tz="UTC"
     )
 
+    pm25_values = []
+
+    for i in range(len(times)):
+        pm25_values.append(float(i))
+
     data = pd.DataFrame({
         "datetime": times,
-        "pm25": [float(i) for i in range(len(times))],
+        "pm25": pm25_values,
         "pm10": [10.0] * len(times),
         "no2": [20.0] * len(times),
         "o3": [30.0] * len(times)
@@ -152,9 +162,14 @@ def test_final_split():
         tz="UTC"
     )
 
+    pm25_values = []
+
+    for i in range(len(times)):
+        pm25_values.append(float(i))
+
     data = pd.DataFrame({
         "datetime": times,
-        "pm25": [float(i) for i in range(len(times))],
+        "pm25": pm25_values,
         "pm10": [10.0] * len(times),
         "no2": [20.0] * len(times),
         "o3": [30.0] * len(times)
@@ -219,6 +234,11 @@ def test_feature_variants():
     """
 
     # Vytvorime testovacie hodinove merania.
+    pm25_values = []
+
+    for i in range(30):
+        pm25_values.append(float(i))
+
     data = pd.DataFrame({
         "datetime": pd.date_range(
             "2025-01-01",
@@ -226,7 +246,7 @@ def test_feature_variants():
             freq="h",
             tz="UTC"
         ),
-        "pm25": [float(i) for i in range(30)],
+        "pm25": pm25_values,
         "pm10": [15.0] * 30,
         "no2": [8.0] * 30,
         "o3": [40.0] * 30
