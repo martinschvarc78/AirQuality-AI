@@ -25,6 +25,10 @@ class ModelEvaluator:
         """
         Vypocita MAE, RMSE a R2.
 
+        MAE vyjadruje priemernú absolútnu chybu,
+        RMSE viac penalizuje veľké chyby
+        R² hodnotí, ako dobre model vysvetľuje variabilitu údajov.
+
         y_true: Skutocne hodnoty koncentracie.
         y_pred: Predikovane hodnoty koncentracie.
 
